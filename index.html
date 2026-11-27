@@ -433,6 +433,11 @@
         @keyframes guideFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         .guide-scroll{scroll-behavior:smooth;overscroll-behavior:contain}
         @media (prefers-reduced-motion: reduce){#guideBody.fade-in{animation:none}.timeline-stop,.btn-open-guide{transition:none}.guide-scroll{scroll-behavior:auto}}
+        .sq-card{margin:2px 0 9px 45px;border:1px solid #f6b9d3;background:linear-gradient(135deg,#fff3f8,#ffe9f2);border-radius:14px;padding:10px 12px;color:#7a1745}
+        .sq-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:5px}.sq-head b{font-size:12px;color:#c2185b}.sq-head em{font-style:normal;font-size:9px;font-weight:800;background:#fff;border:1px solid #f6b9d3;color:#b0124f;border-radius:999px;padding:2px 8px}
+        .sq-stop{display:grid;grid-template-columns:14px 1fr;gap:8px;padding:6px 0 3px;border-top:1px dashed #f3b3cf}.sq-stop i{width:9px;height:9px;border-radius:50%;background:#e0457f;margin-top:4px;box-shadow:0 0 0 3px #ffd3e5}.sq-stop strong{display:block;font-size:11px}.sq-stop small{display:block;font-size:10px;color:#9b3b66;line-height:1.4}
+        .sq-marker{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#b0124f;background:#fff0f6;border:1px solid #f6b9d3;border-radius:999px;padding:3px 8px;box-shadow:0 2px 8px rgba(224,69,127,.25);white-space:nowrap}.sq-dot{width:8px;height:8px;border-radius:50%;background:#e0457f}
+        .sq-line{color:#c2185b}.route-plan-list .personal-route-day.sq{border-left:4px solid #e0457f;background:#fff3f8}
         .trip-dates{border:1px solid #edf0f5;border-radius:14px;padding:13px;margin:0 0 23px;background:#fff}.trip-dates h3{font-size:14px;margin:4px 0 4px;color:#1c376f}
         .trip-opt{display:grid;grid-template-columns:1fr 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;border:1px solid #e3e8f0;background:#f6f8fc;border-radius:12px;padding:9px 11px;margin-top:8px;cursor:pointer;font:inherit;color:inherit}.trip-opt.active{border-color:var(--blue);background:#eef3ff;box-shadow:0 0 0 3px #e7eeff}
         .trip-opt small{display:block;font-size:8px;letter-spacing:.08em;color:#8993a5;font-weight:800;margin-bottom:2px}.trip-opt b{font-size:12px;color:#263550}.trip-opt em{display:block;font-style:normal;font-size:10px;color:#6e7e9e;margin-top:2px}
@@ -626,7 +631,30 @@
         const PERSONAL_TRIP_STARTS = ["2027-07-15", "2027-07-16", "2027-07-17"];
         // Dzień z flagą noMonday (pełny dzień w mieście) nie może wypaść w poniedziałek:
         // jeśli wypada, przed dojazdem do Monachium wstawiany jest PERSONAL_BUFFER_DAY.
-        const PERSONAL_BUFFER_DAY = { title: "Ratyzbona — dodatkowy dzień", cities: ["Regensburg"], note: "Dodatkowy dzień, żeby pełny dzień w Monachium nie wypadł w poniedziałek" };
+        // Wariant z poniedziałkiem: odcinek Ratyzbona → Monachium to dwudniowy „Bawarski side quest” autostopem
+        // (zwiedzanie po drodze, bez dnia pociągu). Dzięki temu pełny dzień w Monachium nie wypada w poniedziałek,
+        // a zyskany dzień zapasu idzie na Hanower.
+        const PERSONAL_SIDE_QUEST = {
+            title: "Bawaria · side quest",
+            subtitle: "Autostop Ratyzbona → Monachium",
+            stops: [
+                { short: "Kelheim", name: "Kelheim i Weltenburg", coords: [11.8744, 48.9183],
+                  highlights: [{ name: "Opactwo Weltenburg (uważany za najstarszy klasztorny browar)", time: "1,5 h" }, { name: "Befreiungshalle (Hala Wyzwolenia)", time: "1 h" }] },
+                { short: "Landshut", name: "Landshut", coords: [12.1520, 48.5372],
+                  highlights: [{ name: "Zamek Trausnitz", time: "1,5 h" }, { name: "Altstadt i kościół św. Marcina", time: "1,5 h" }] },
+                { short: "Freising", name: "Freising", coords: [11.7489, 48.4029],
+                  highlights: [{ name: "Domberg i katedra", time: "1,5 h" }, { name: "Browar Weihenstephan (uważany za najstarszy działający)", time: "2 h" }] }
+            ]
+        };
+        const PERSONAL_AUTOSTOP_DAYS = [
+            { title: "Bawaria · side quest (1/2): Ratyzbona → Kelheim → Landshut", cities: ["Regensburg"], note: "Autostop jako zwiedzanie — bez dnia pociągu", autostop: true, sideQuest: true },
+            { title: "Bawaria · side quest (2/2): Landshut → Freising → Monachium", cities: ["Regensburg", "München"], note: "Autostop jako zwiedzanie — bez dnia pociągu", autostop: true, sideQuest: true }
+        ];
+        const PERSONAL_AUTOSTOP_EDGE = "Regensburg>München";
+        const PERSONAL_EXTENSION_DAYS = [   // zastępuje ostatni dzień („Dortmund → Polska”), gdy jest autostop
+            { title: "Dortmund → Hanower", cities: ["Dortmund", "Hannover"], note: "Dzień zapasu wykorzystany na Hanower" },
+            { title: "Hanower → Polska", cities: ["Hannover"], note: "Dalszy kierunek w Polsce do ustalenia" }
+        ];
 
         // ----- Bazowy plan (13 dni) -----
         const PERSONAL_ROUTE_BASE_DAYS = [
@@ -644,7 +672,7 @@
               note: "Elastyczny wybór miasta lub przejazdy regionalne", detail: "Wybór miasta lub baza wypadowa w regionie" },
             { day: 12, title: "Kolonia / Düsseldorf / Dortmund", cities: ["Köln", "Düsseldorf", "Dortmund"],
               note: "Drugi dzień w regionie Zagłębia Ruhry", detail: "Drugi dzień w wybranym mieście lub czas na przejazd między nimi" },
-            { day: 13, title: "Dortmund → Polska", cities: ["Dortmund"], note: "Dalszy kierunek w Polsce do ustalenia" }
+            { day: 13, title: "Dortmund → Polska", cities: ["Dortmund"], note: "Dalszy kierunek w Polsce do ustalenia", final: true }
         ];
         // Elastyczny fragment regionalny (rysowany na mapie jako linia przerywana)
         const PERSONAL_ROUTE_OPTIONAL = ["Köln", "Düsseldorf", "Dortmund"];
@@ -652,16 +680,19 @@
         const PERSONAL_ROUTE_SKIPPABLE = ["Düsseldorf"];
 
         // ----- Wartości pochodne (nie edytuj ręcznie) -----
-        const PERSONAL_ROUTE_CITIES = [...new Set(PERSONAL_ROUTE_BASE_DAYS.flatMap(d => d.cities))];
-        // Chronologiczna lista wizyt: każde miasto raz, a powrót z Luksemburga liczy się jako osobna wizyta w Trewirze.
-        const PERSONAL_ROUTE_STOPS = (() => {
-            const stops = PERSONAL_ROUTE_CITIES.filter(city => C[city]);
+        // Z listy dni wyliczane: miasta, chronologiczne wizyty (powrót z Luksemburga = osobna wizyta w Trewirze),
+        // odcinki oraz przystanki z numerami dla okna z mapą trasy.
+        function deriveRoute(days) {
+            const cities = [...new Set(days.flatMap(d => d.cities))];
+            const stops = cities.filter(city => C[city]);
             const lux = stops.indexOf('Luxemburg');
             if (lux >= 0 && stops.includes('Trier')) stops.splice(lux + 1, 0, 'Trier');
-            return stops;
-        })();
-        // Kolejne pary przystanków — odcinki planu
-        const PERSONAL_ROUTE_EDGES = PERSONAL_ROUTE_STOPS.slice(1).map((city, i) => [PERSONAL_ROUTE_STOPS[i], city]);
+            const edges = stops.slice(1).map((city, i) => [stops[i], city]);
+            const proposed = stops.map((city, i) =>
+                ({ city, n: i + 1, ...(PERSONAL_ROUTE_SKIPPABLE.includes(city) ? { optional: true } : {}) }));
+            return { cities, stops, edges, proposed };
+        }
+
         // ----- Plany terminowe: daty, dzień zapasowy, zapas do terminu -----
         const PL_WD = ['nd.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
         const PL_WD_ACC = ['niedzielę', 'poniedziałek', 'wtorek', 'środę', 'czwartek', 'piątek', 'sobotę'];
@@ -676,31 +707,40 @@
             const days = PERSONAL_ROUTE_BASE_DAYS.map(d => ({ ...d }));
             const baseIdx = days.findIndex(d => d.noMonday);
             const mondayShort = fmtShort(addDays(start, baseIdx));
-            let extra = false, guard = 0;
-            while (addDays(start, days.findIndex(d => d.noMonday)).getUTCDay() === 1 && guard++ < 3) {
+            let extra = false;
+            if (addDays(start, days.findIndex(d => d.noMonday)).getUTCDay() === 1) {
                 const at = days.findIndex(d => d.cities.length > 1 && d.cities[d.cities.length - 1] === 'München');
-                days.splice(at, 0, { ...PERSONAL_BUFFER_DAY });
+                days.splice(at, 1, ...PERSONAL_AUTOSTOP_DAYS.map(d => ({ ...d })));
+                const fin = days.findIndex(d => d.final);
+                days.splice(fin, 1, ...PERSONAL_EXTENSION_DAYS.map(d => ({ ...d })));
                 extra = true;
             }
             days.forEach((d, i) => { d.day = i + 1; const dt = addDays(start, i); d.date = fmtDate(dt); d.dateShort = fmtShort(dt); });
             const last = addDays(start, days.length - 1);
             const spare = Math.round((isoToDate(PERSONAL_TRIP_DEADLINE) - last) / 864e5);
+            const baseSpare = Math.round((isoToDate(PERSONAL_TRIP_DEADLINE) - addDays(start, PERSONAL_ROUTE_BASE_DAYS.length - 1)) / 864e5);
             const mDate = addDays(start, days.findIndex(d => d.noMonday));
             const wd = mDate.getUTCDay();
             return {
                 start: startISO, days, extra, spare, endDay: days.length,
                 startLabel: fmtDate(start), endLabel: fmtDate(last),
                 munichLine: 'Monachium ' + (wd === 2 ? 'we' : 'w') + ' ' + PL_WD_ACC[wd] + ' ' + fmtShort(mDate),
-                fixText: extra ? '+1 dzień w Ratyzbonie — bez tego pełny dzień w Monachium wypadłby w poniedziałek (' + mondayShort + '), a zapas wynosiłby ' + (spare + 1) + ' ' + plDays(spare + 1) : ''
+                autostop: extra ? [PERSONAL_AUTOSTOP_EDGE] : [],
+                sideQuest: extra ? { ...PERSONAL_SIDE_QUEST, dates: days.filter(d => d.sideQuest).map(d => d.dateShort).join('–') } : null,
+                fixText: extra ? 'Bawaria · side quest: autostop Ratyzbona → Monachium (2 dni, bez dnia pociągu) — bez tego pełny dzień w Monachium wypadłby w poniedziałek (' + mondayShort + ')' : '',
+                extText: extra ? 'Zyskany dzień pociągu i 1 dzień zapasu idą na Dortmund → Hanower → Polska (zapas ' + (spare + 1) + ' → ' + spare + ' ' + plDays(spare) + ')' : '',
+                route: deriveRoute(days)
             };
         }
         const PERSONAL_TRIP_PLANS = PERSONAL_TRIP_STARTS.map(buildTripPlan);
         let PERSONAL_TRIP_ACTIVE = PERSONAL_TRIP_PLANS[0];
-        let PERSONAL_ROUTE_DAYS = PERSONAL_TRIP_ACTIVE.days;     // dni aktywnego terminu (z datami)
-
-        // Przystanki z numerami dla okna z mapą trasy
-        const proposedRouteStops = PERSONAL_ROUTE_STOPS.map((city, i) =>
-            ({ city, n: i + 1, ...(PERSONAL_ROUTE_SKIPPABLE.includes(city) ? { optional: true } : {}) }));
+        let PERSONAL_ROUTE_DAYS, PERSONAL_ROUTE_CITIES, PERSONAL_ROUTE_STOPS, PERSONAL_ROUTE_EDGES, proposedRouteStops;
+        function usePersonalPlan(plan) {   // ustawia dni i trasę aktywnego terminu
+            PERSONAL_TRIP_ACTIVE = plan;
+            PERSONAL_ROUTE_DAYS = plan.days;
+            ({ cities: PERSONAL_ROUTE_CITIES, stops: PERSONAL_ROUTE_STOPS, edges: PERSONAL_ROUTE_EDGES, proposed: proposedRouteStops } = plan.route);
+        }
+        usePersonalPlan(PERSONAL_TRIP_ACTIVE);
     </script>
     <script id="data-connections">
         /* DATA · połączenia bezpośrednie (PREBAKED_ROUTES) */
@@ -3663,6 +3703,7 @@ const DEEP_GUIDES = {
         const select = document.getElementById('city');
         let current = 'Berlin', limit = 999, typeFilter = 'day', selectedRouteId = null;
         const markers = {};
+        let sqMarkers = [];
         let directResults = [];
 
         function refreshRouteSelect() {
@@ -3958,6 +3999,11 @@ const DEEP_GUIDES = {
                 layout:{'line-join':'round','line-cap':'round'},
                 paint:{'line-color':'#e28a32','line-width':3.5,'line-dasharray':[2,2],'line-opacity':0.95}
             });
+            map.addSource('my-side-quest', { type:'geojson', data:{type:'FeatureCollection',features:[]} });
+            map.addLayer({ id:'my-side-quest-line', type:'line', source:'my-side-quest',
+                layout:{'line-join':'round','line-cap':'round'},
+                paint:{'line-color':'#e0457f','line-width':3.5,'line-dasharray':[1.5,1.8],'line-opacity':.95}
+            });
             makeMarkers();
             renderPersonalItinerary();
             updatePersonalRouteMap();
@@ -3972,15 +4018,20 @@ const DEEP_GUIDES = {
         }
 
         // ====== PERSONAL ITINERARY (timeline, leg highlight, inline guide, route line) ======
+        function sideQuestCard(sq) {
+            return `<div class="sq-card"><div class="sq-head"><span>🧭</span><b>${sq.title}</b><em>autostop · ${sq.dates} · bez dnia pociągu</em></div>`
+                + sq.stops.map(s => `<div class="sq-stop"><i></i><div><strong>${s.name}</strong><small>${s.highlights.map(h => h.name + ' · ' + h.time).join(' &nbsp;|&nbsp; ')}</small></div></div>`).join('') + '</div>';
+        }
         function renderPersonalItinerary() {
             const host = document.getElementById('personalMainItinerary');
             if (!host) return;
             const stops = PERSONAL_ROUTE_STOPS;
             let total = 0, known = 0;
             const legs = stops.slice(1).map((city, i) => {
-                const from = stops[i], duration = getRouteDuration(from, city);
+                const from = stops[i], auto = PERSONAL_TRIP_ACTIVE.autostop.includes(from + '>' + city);
+                const duration = auto ? null : getRouteDuration(from, city);
                 if (duration != null) { total += duration; known++; }
-                return {from,to:city,duration};
+                return {from,to:city,duration,auto};
             });
             const days = PERSONAL_ROUTE_DAYS.length;
             const stats = document.getElementById('routeStats');
@@ -3994,7 +4045,7 @@ const DEEP_GUIDES = {
                 const leg = legs[i];
                 const cityIndex = i+1;
                 const card = `<div class="timeline-stop ${city===current?'active':''}" data-city="${city}" role="button" tabindex="0" aria-label="Przystanek ${cityIndex}: ${label(city)}"><div class="stop-marker">${String(cityIndex).padStart(2,'0')}</div><div class="stop-card"><div class="stop-top"><span class="stop-name">${label(city)}</span><span class="stop-day">${day ? 'DZIEŃ '+String(day.day).padStart(2,'0')+' · '+day.dateShort : 'DODANY'}</span></div><div class="stop-sub">${C[city]?.[2] || 'przystanek'} · otwórz przewodnik</div></div></div>`;
-                const capsule = leg ? `<div class="leg-pill ${leg.duration==null?'unknown':''}"><span>🚆</span><b>${leg.duration!=null?'~'+fmt(leg.duration):'czas do sprawdzenia'}</b><span>· ${leg.duration!=null?'dane z bazy':'brak potwierdzonego czasu'}</span></div>` : '';
+                const capsule = leg && leg.auto && PERSONAL_TRIP_ACTIVE.sideQuest ? sideQuestCard(PERSONAL_TRIP_ACTIVE.sideQuest) : leg ? `<div class="leg-pill ${leg.duration==null?'unknown':''}"><span>🚆</span><b>${leg.duration!=null?'~'+fmt(leg.duration):'czas do sprawdzenia'}</b><span>· ${leg.duration!=null?'dane z bazy':'brak potwierdzonego czasu'}</span></div>` : '';
                 return card+capsule;
             }).join('');
             host.querySelectorAll('.timeline-stop').forEach(el => {
@@ -4030,17 +4081,32 @@ const DEEP_GUIDES = {
             host.querySelector('#saveCityNotes').addEventListener('click',()=>{try{localStorage.setItem(key,area.value);host.querySelector('#notesStatus').textContent='Zapisano lokalnie';}catch(e){host.querySelector('#notesStatus').textContent='Nie udało się zapisać';}});
         }
 
+        const sideQuestCoords = sq => [[C.Regensburg[0], C.Regensburg[1]], ...sq.stops.map(s => s.coords), [C['München'][0], C['München'][1]]];
         function updatePersonalRouteMap() {
             if (!map || !map.loaded() || !map.getSource('my-personal-route')) return;
-            const mainCoords = PERSONAL_ROUTE_DAYS.flatMap(d => d.cities)
-                .filter((city, index, all) => PERSONAL_ROUTE_CITIES.includes(city) && (index === 0 || city !== all[index - 1]))
-                .filter(city => C[city] && !PERSONAL_ROUTE_OPTIONAL.includes(city))
+            const lastOpt = PERSONAL_ROUTE_STOPS.map(c => PERSONAL_ROUTE_OPTIONAL.includes(c)).lastIndexOf(true);
+            const tail = lastOpt >= 0 ? PERSONAL_ROUTE_STOPS.slice(lastOpt + 1) : [];   // miasta po bloku Köln–Düsseldorf–Dortmund (np. Hanower)
+            // Główna linia biegnie ciągiem przez wszystkie przystanki aż do wejścia w blok regionalny (Kolonia);
+            // dalej rysuje się linia przerywana (Kolonia–Düsseldorf–Dortmund) i ewentualny ogon (np. Hanower).
+            const entryIdx = PERSONAL_ROUTE_STOPS.findIndex(c => PERSONAL_ROUTE_OPTIONAL.includes(c));
+            const mainCoords = (entryIdx >= 0 ? PERSONAL_ROUTE_STOPS.slice(0, entryIdx + 1) : PERSONAL_ROUTE_STOPS)
+                .filter(city => C[city])
                 .map(city => [C[city][0], C[city][1]]);
             const optionCoords = PERSONAL_ROUTE_OPTIONAL.filter(c => PERSONAL_ROUTE_CITIES.includes(c)).map(c => [C[c][0],C[c][1]]);
             const features = [];
             if (mainCoords.length > 1) features.push({type:'Feature',properties:{kind:'main'},geometry:{type:'LineString',coordinates:mainCoords}});
             if (optionCoords.length > 1) features.push({type:'Feature',properties:{kind:'optional'},geometry:{type:'LineString',coordinates:optionCoords}});
+            if (tail.length) features.push({type:'Feature',properties:{kind:'main'},geometry:{type:'LineString',coordinates:[PERSONAL_ROUTE_STOPS[lastOpt], ...tail].map(c => [C[c][0], C[c][1]])}});
             map.getSource('my-personal-route').setData({type:'FeatureCollection',features});
+            const sq = PERSONAL_TRIP_ACTIVE.sideQuest;
+            sqMarkers.forEach(m => m.remove()); sqMarkers = [];
+            const sqSource = map.getSource('my-side-quest');
+            if (sqSource) sqSource.setData(sq ? {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:sideQuestCoords(sq)}} : {type:'FeatureCollection',features:[]});
+            if (sq) sq.stops.forEach(s => {
+                const el = document.createElement('div'); el.className = 'sq-marker';
+                el.innerHTML = '<span class="sq-dot"></span><span>' + s.short + '</span>';
+                sqMarkers.push(new maplibregl.Marker({element:el, anchor:'left'}).setLngLat(s.coords).addTo(map));
+            });
             const bounds = new maplibregl.LngLatBounds();
             PERSONAL_ROUTE_CITIES.forEach(city => { if (C[city]) bounds.extend([C[city][0],C[city][1]]); });
             if (!bounds.isEmpty()) map.fitBounds(bounds, {padding:{top:75,bottom:65,left:65,right:65},duration:500,maxZoom:6.5});
@@ -4074,18 +4140,21 @@ const DEEP_GUIDES = {
             document.querySelectorAll('[data-trip-days]').forEach(el => { el.textContent = PERSONAL_ROUTE_DAYS.length; });
             document.getElementById('personalRouteList').innerHTML = PERSONAL_ROUTE_DAYS.map(d => {
                 const extra = d.detail || d.note;
-                return `<div class="personal-route-day"><strong>Dzień ${d.day}</strong><span>${d.title}</span><small>${d.date}${extra ? ' · ' + extra : ''}</small></div>`;
+                return `<div class="personal-route-day${d.sideQuest ? ' sq' : ''}"><strong>Dzień ${d.day}</strong><span>${d.title}</span><small>${d.date}${extra ? ' · ' + extra : ''}</small></div>`;
             }).join('');
             tripOptionsHost.innerHTML = PERSONAL_TRIP_PLANS.map(p => `<button type="button" class="trip-opt ${p === plan ? 'active' : ''}" data-start="${p.start}" aria-pressed="${p === plan}">
                 <div class="trip-o1"><small>START</small><b>${p.startLabel}</b></div>
                 <div class="trip-o2"><small>W POLSCE (DZIEŃ ${p.endDay})</small><b>${p.endLabel}</b><em>${p.munichLine}</em></div>
                 <div class="trip-spare"><b>${p.spare}</b><span>${plDays(p.spare)} zapasu</span></div>
-                ${p.fixText ? `<div class="trip-fix">${p.fixText}</div>` : ''}</button>`).join('');
+                ${p.fixText ? `<div class="trip-fix"><span class="sq-line">🧭 ${p.fixText}</span><br>${p.extText}</div>` : ''}</button>`).join('');
             tripOptionsHost.querySelectorAll('.trip-opt').forEach(btn => btn.addEventListener('click', () => {
-                PERSONAL_TRIP_ACTIVE = PERSONAL_TRIP_PLANS.find(p => p.start === btn.dataset.start);
-                PERSONAL_ROUTE_DAYS = PERSONAL_TRIP_ACTIVE.days;
+                usePersonalPlan(PERSONAL_TRIP_PLANS.find(p => p.start === btn.dataset.start));
                 renderTripMeta();
+                refreshRouteSelect();
                 renderPersonalItinerary();
+                updatePersonalRouteMap();     // linia, markery, zasięg mapy
+                if (proposedRouteMap) { proposedRouteMap.remove(); proposedRouteMap = null; }   // zbudowana ponownie przy otwarciu
+                highlightSelectedLeg(current);
             }));
         }
         renderTripMeta();
@@ -4132,6 +4201,17 @@ const DEEP_GUIDES = {
                         .setPopup(new maplibregl.Popup({offset:16}).setText(label(stop.city)))
                         .addTo(proposedRouteMap);
                 });
+                const sq = PERSONAL_TRIP_ACTIVE.sideQuest;
+                if (sq) {
+                    proposedRouteMap.addSource('personal-side-quest', { type:'geojson', data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:sideQuestCoords(sq)}} });
+                    proposedRouteMap.addLayer({ id:'personal-side-quest', type:'line', source:'personal-side-quest',
+                        layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#e0457f','line-width':3.5,'line-dasharray':[1.5,1.8],'line-opacity':.95} });
+                    sq.stops.forEach(s => {
+                        const el = document.createElement('div'); el.className = 'sq-marker';
+                        el.innerHTML = '<span class="sq-dot"></span><span>' + s.short + '</span>';
+                        new maplibregl.Marker({element:el, anchor:'left'}).setLngLat(s.coords).addTo(proposedRouteMap);
+                    });
+                }
                 const bounds = new maplibregl.LngLatBounds();
                 proposedRouteStops.forEach(stop => bounds.extend([C[stop.city][0],C[stop.city][1]]));
                 proposedRouteMap.fitBounds(bounds, {padding:{top:70,bottom:70,left:70,right:70}, duration:0, maxZoom:6.2});
